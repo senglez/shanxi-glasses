@@ -211,6 +211,11 @@
   if (consent === 'granted') { persistAttribution(); loadTracking(); }
   else if (consent !== 'denied') showBar(true);
 
+  // Keep in sync with combineMessage() in src/routes/public.js.
+  function combineMessage(products, requirements) {
+    if (!products) return requirements;
+    return 'Products / item codes: ' + products + (requirements ? '\n\nPackaging or customization: ' + requirements : '');
+  }
   document.querySelectorAll('form[data-inquiry]').forEach(function (f) {
     var set = function (n, v) { if (f.elements[n]) f.elements[n].value = v || ''; };
     set('ts', Date.now());
@@ -229,6 +234,12 @@
       e.preventDefault();
       set('user_agent', navigator.userAgent);
       var data = new FormData(f);
+      // The home form asks for products and requirements separately. Both receivers (and the Google
+      // Sheet's fixed columns) expect one `message`, so send them combined, as the server route does.
+      if (data.has('products')) {
+        data.set('message', combineMessage(String(data.get('products') || '').trim(), String(data.get('message') || '').trim()));
+        data.delete('products');
+      }
       var jobs = [];
       if (f.dataset.w3f) {
         jobs.push(fetch('https://api.web3forms.com/submit', { method: 'POST', body: data, headers: { Accept: 'application/json' } })

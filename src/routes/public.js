@@ -18,7 +18,6 @@ const q = {
   cats: db.prepare('SELECT * FROM categories WHERE published = 1 ORDER BY sort, name'),
   catBySlug: db.prepare('SELECT * FROM categories WHERE slug = ? AND published = 1'),
   catById: db.prepare('SELECT * FROM categories WHERE id = ?'),
-  featured: db.prepare('SELECT * FROM products WHERE published = 1 AND featured = 1 ORDER BY sort, id DESC LIMIT 8'),
   allProducts: db.prepare('SELECT * FROM products WHERE published = 1 ORDER BY sort, id DESC'),
   search: db.prepare(
     `SELECT * FROM products WHERE published = 1 AND (name LIKE @q OR sku LIKE @q OR summary LIKE @q OR description LIKE @q OR material LIKE @q)
@@ -93,23 +92,78 @@ function meta(req, o) {
 }
 
 // Real product photos shown in the home page hero (resized copies in /img/hero/).
-const HERO_SKUS = ['TMB-MOS-001', 'CUP-BFL-001', 'TMB-PUM-001', 'TMB-RNB-001'];
+const HERO_SKUS = ['TMB-MOS-001', 'CUP-BFL-001', 'TMB-PUM-001'];
+// Collections featured on the home page, in this order, with home-specific copy.
+const HOME_COLLECTIONS = [
+  {
+    slug: 'hand-painted-glassware',
+    title: 'Hand-painted tabletop',
+    body: 'Mosaic tumblers, striped highballs and matching bowls and plates for colorful tabletop displays. Discuss coordinated colors, retail sets and branded packaging.',
+    cta: 'Explore Hand-Painted Glassware',
+  },
+  {
+    slug: 'floral-gift-glassware',
+    title: 'Floral & gift glassware',
+    body: 'Butterfly glasses, illustrated tumblers and hand-painted tulip vases for spring collections and gifting.',
+    cta: 'Explore Floral & Gift Glassware',
+  },
+  {
+    slug: 'holiday-glassware',
+    title: 'Seasonal glassware',
+    body: 'Raised glass pumpkins, ghosts and Christmas motifs for holiday ranges. Share your required delivery date when requesting a quote.',
+    cta: 'Explore Seasonal Glassware',
+  },
+];
+// MOQ examples on the home page. The MOQ itself is read from the product record, so it always matches the product page.
+const HOME_MOQ_EXAMPLES = [
+  { sku: 'TMB-PUM-001', label: 'Pumpkin borosilicate tumbler' },
+  { sku: 'TMB-MOS-001', label: 'Multicolor hand-painted mosaic tumbler' },
+];
+// Home page FAQ. The /faq page keeps the full list managed in the admin.
+const HOME_FAQS = [
+  {
+    question: 'Are you a manufacturer or a sourcing company?',
+    answer: 'We are a glassware sourcing and export company based in Qixian, Shanxi. We work with local factories, including our catalog partner Shanxi Qiansheng Glassware, and coordinate the order through one English-speaking team.',
+  },
+  {
+    question: 'Can I check samples before placing a bulk order?',
+    answer: 'Yes. Tell us which designs you want to review. We will confirm sample availability, charges and shipping arrangements before dispatch.',
+  },
+  {
+    question: 'Can I order glassware with my own branding?',
+    answer: 'Logo decoration and branded packaging are available, depending on the product and quantity. Send your artwork and packaging brief for review.',
+  },
+  {
+    question: 'Is the glassware dishwasher safe?',
+    answer: 'Care requirements vary by design. Our hand-painted mosaic tumbler is hand-wash only. Ask us to confirm the care instructions and available test reports for each selected item.',
+  },
+  {
+    question: 'Can you help with testing for my market?',
+    answer: 'Tell us your destination market and testing requirements. We will confirm available reports and any additional testing needed for the selected product and decoration.',
+  },
+];
 router.get('/', (req, res) => {
   const s = res.locals.s;
-  const faqs = q.faqs.all().slice(0, 6);
   const all = q.allProducts.all();
-  const heroProducts = HERO_SKUS.map((sku) => all.find((p) => p.sku === sku)).filter(Boolean);
+  const bySku = (sku) => all.find((p) => p.sku === sku);
+  const heroProducts = HERO_SKUS.map(bySku).filter(Boolean);
+  const homeCollections = HOME_COLLECTIONS.map((c) => {
+    const found = findCollection(c.slug, all);
+    return found && found.products.length ? { ...c, url: found.url, products: found.products.slice(0, 3) } : null;
+  }).filter(Boolean);
+  const moqExamples = HOME_MOQ_EXAMPLES.map((x) => ({ ...x, product: bySku(x.sku) }))
+    .filter((x) => x.product && x.product.moq)
+    .map((x) => ({ ...x, moq: x.product.moq.replace(/\bpcs\b/, 'pieces') }));
   res.render('pages/home', {
     heroProducts,
+    homeCollections,
+    moqExamples,
     meta: meta(req, { title: s.home_title, description: s.home_description, canonical: '/' }),
-    featured: q.featured.all(),
     posts: q.latestPosts.all(),
-    faqs,
-    collections: buildCollections(all, { includeFallback: false }),
-    graph: seo.graph([...res.locals.baseGraph, seo.faqPage(faqs)]),
+    faqs: HOME_FAQS,
+    graph: seo.graph([...res.locals.baseGraph, seo.faqPage(HOME_FAQS)]),
   });
 });
-
 router.get('/products', (req, res) => {
   const term = String(req.query.q || '').trim().slice(0, 80);
   const products = term ? q.search.all({ q: `%${term}%` }) : q.allProducts.all();
@@ -359,6 +413,11 @@ const inquiryLimiter = rateLimit({
 });
 
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
+// Keep in sync with combineMessage() in public/js/site.js (static hosting builds the same text in the browser).
+function combineMessage(products, requirements) {
+  if (!products) return requirements || '';
+  return 'Products / item codes: ' + products + (requirements ? '\n\nPackaging or customization: ' + requirements : '');
+}
 const clip = (v, n) => String(v ?? '').trim().slice(0, n);
 
 router.post('/inquiry', inquiryLimiter, sameOrigin, express.urlencoded({ extended: false, limit: '50kb' }), async (req, res, next) => {
@@ -375,16 +434,21 @@ router.post('/inquiry', inquiryLimiter, sameOrigin, express.urlencoded({ extende
       country: clip(b.country, 80),
       phone: clip(b.phone, 60),
       quantity: clip(b.quantity, 160),
+      products: clip(b.products, 1000),
       message: clip(b.message, 5000),
     };
+    // The home form asks for products and requirements separately; both are stored in `message`.
+    const fullMessage = combineMessage(form.products, form.message);
     const errors = [];
     if (form.name && form.name.length < 2) errors.push('Please enter your full name, or leave it blank.');
     if (!EMAIL_RE.test(form.email)) errors.push('Please enter a valid email address.');
-    if (form.message.length < 10) errors.push('Please describe your requirement (at least 10 characters).');
+    if (fullMessage.length < 10) errors.push('products' in b ? 'Please list the products or item codes you want to source.' : 'Please describe your requirement (at least 10 characters).');
 
     const product = b.product_id ? q.prodById.get(Number(b.product_id)) : null;
 
     if (errors.length) {
+      // The contact page form has no products field, so show the combined text in the requirements box.
+      form.message = fullMessage;
       return res.status(422).render('pages/contact', {
         meta: meta(req, { title: 'Request a Quote', description: '', canonical: '/contact', noindex: true }),
         product,
@@ -395,8 +459,10 @@ router.post('/inquiry', inquiryLimiter, sameOrigin, express.urlencoded({ extende
       });
     }
 
+    const { products, ...fields } = form;
     const row = {
-      ...form,
+      ...fields,
+      message: fullMessage,
       product_id: product ? product.id : null,
       product_name: product ? productLabel(product) : clip(b.product_name, 200) || null,
       source_page: clip(b.source_page, 300),

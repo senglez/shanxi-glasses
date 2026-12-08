@@ -2,6 +2,8 @@
   const f = typeof form !== 'undefined' ? form : {};
   const errs = typeof errors !== 'undefined' ? errors : [];
   const prod = typeof product !== 'undefined' ? product : null;
+  // Home page variant: asks for products and requirements separately (merged into `message` on submit).
+  const homeQuote = typeof variant !== 'undefined' && variant === 'home-quote';
   // Static hosting (GitHub Pages): Web3Forms sends the email, Google Apps Script keeps the record.
   const w3f = isStatic && /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(s.web3forms_key || '') && s.web3forms_key;
   const record = isStatic && /^https:\/\/script\.google\.com\/macros\/s\/[\w-]+\/exec$/.test(s.form_endpoint || '') && s.form_endpoint;
@@ -29,6 +31,26 @@
     <input type="hidden" name="product_name" value="<%= productLabel(prod) %>">
   <% } %>
   <label>Business email *<input name="email" type="email" required maxlength="160" autocomplete="email" value="<%= f.email || '' %>"></label>
+  <% if (homeQuote) { %>
+  <label>Product links or item codes *
+    <textarea name="products" required minlength="3" maxlength="1000" rows="3" placeholder="e.g. TMB-PUM-001, TMB-MOS-001, or links to products or reference photos"><%= f.products || '' %></textarea>
+  </label>
+  <div class="grid-2">
+    <label>Quantity per design<input name="quantity" maxlength="160" placeholder="e.g. 2,000 pcs per design" value="<%= f.quantity || '' %>"></label>
+    <label>Destination country<input name="country" maxlength="80" autocomplete="country-name" placeholder="e.g. United States" value="<%= f.country || '' %>"></label>
+  </div>
+  <label>Packaging or customization requirements
+    <textarea name="message" maxlength="5000" rows="3" placeholder="Logo, colors, gift boxes, retail sets, delivery date..."><%= f.message || '' %></textarea>
+  </label>
+  <details class="inq-more"<%= (f.name || f.company || f.phone) ? ' open' : '' %>>
+    <summary>Add your name, company and phone (optional)</summary>
+    <div class="grid-2">
+      <label>Your name<input name="name" maxlength="100" autocomplete="name" value="<%= f.name || '' %>"></label>
+      <label>Company<input name="company" maxlength="160" autocomplete="organization" value="<%= f.company || '' %>"></label>
+      <label>Phone / WhatsApp<input name="phone" maxlength="60" autocomplete="tel" value="<%= f.phone || '' %>"></label>
+    </div>
+  </details>
+  <% } else { %>
   <label><%= prod ? 'Quantity' : 'Product and quantity' %><input name="quantity" maxlength="160" placeholder="<%= prod ? 'e.g. 2,000 pcs, mixed colors' : 'e.g. TMB-PUM-001, 2,000 pcs' %>" value="<%= f.quantity || '' %>"></label>
   <label>Your requirements *
     <textarea name="message" required minlength="10" maxlength="5000" rows="4" placeholder="Target market, logo or color needs, packaging and timing..."><%= f.message || '' %></textarea>
@@ -42,6 +64,7 @@
       <label>Phone / WhatsApp<input name="phone" maxlength="60" autocomplete="tel" value="<%= f.phone || '' %>"></label>
     </div>
   </details>
+  <% } %>
   <div class="hp" aria-hidden="true"><label>Website<input name="website" tabindex="-1" autocomplete="off"></label></div>
   <input type="hidden" name="ts" value="">
   <input type="hidden" name="source_page" value="">
@@ -50,6 +73,10 @@
   <input type="hidden" name="utm_medium" value="">
   <input type="hidden" name="utm_campaign" value="">
   <% if (isStatic) { %><input type="hidden" name="user_agent" value=""><% } %>
-  <button class="btn btn-glow btn-lg" type="submit">Send Inquiry</button>
+  <button class="btn btn-glow btn-lg" type="submit"><%= homeQuote ? 'Request My Glassware Quote' : 'Send Inquiry' %></button>
+  <% if (homeQuote) { %>
+  <p class="form-note">We reply within one business day. Your details are used to respond to your inquiry. <a href="/privacy-policy">Privacy policy</a>.</p>
+  <% } else { %>
   <p class="form-note">We reply within 24 hours on business days. Your details are used only to answer your inquiry. <a href="/privacy-policy">Privacy policy</a>.</p>
+  <% } %>
 </form>
