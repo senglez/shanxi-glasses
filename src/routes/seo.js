@@ -5,6 +5,7 @@ const { productUrl } = require('../lib/seo');
 const { isoDate, xmlEscape, plain, parseSpecs, priceRange } = require('../lib/util');
 
 const { COLLECTIONS, collectionPath } = require('../lib/catalog');
+const { productFacts, factsLines, renderFactTokens } = require('../lib/facts');
 const router = express.Router();
 
 const all = {
@@ -14,13 +15,11 @@ const all = {
   faqs: () => db.prepare('SELECT * FROM faqs WHERE published = 1 ORDER BY sort, id').all(),
 };
 
-// AI crawlers are allowed explicitly so the site can be cited by AI search (GEO).
+// One group for every crawler. The site allows search, user-triggered and training crawlers alike, as before;
+// named groups only repeated `Allow: /` and, because a named group replaces the `*` group for that bot,
+// they dropped the thank-you, download and search-result rules. robots.txt does not protect private pages:
+// /admin keeps its own login.
 router.get('/robots.txt', (req, res) => {
-  const aiBots = [
-    'GPTBot', 'OAI-SearchBot', 'ChatGPT-User', 'ClaudeBot', 'Claude-SearchBot', 'Claude-User', 'anthropic-ai',
-    'PerplexityBot', 'Perplexity-User', 'Google-Extended', 'Applebot-Extended', 'Bingbot', 'DuckAssistBot',
-    'meta-externalagent', 'Bytespider', 'CCBot', 'YouBot', 'Amazonbot',
-  ];
   const lines = [
     'User-agent: *',
     'Allow: /',
@@ -31,13 +30,11 @@ router.get('/robots.txt', (req, res) => {
     'Disallow: /products?q=',
     'Disallow: /products/?q=',
     '',
-    ...aiBots.flatMap((b) => [`User-agent: ${b}`, 'Allow: /', 'Disallow: /admin', '']),
     `Sitemap: ${config.SITE_URL}/sitemap.xml`,
     '',
   ];
   res.type('text/plain').send(lines.join('\n'));
 });
-
 router.get('/sitemap.xml', (req, res) => {
   const cats = all.cats();
   const byId = Object.fromEntries(cats.map((c) => [c.id, c]));
@@ -107,10 +104,12 @@ router.get('/llms.txt', (req, res) => {
     '',
     `> ${s.home_description}`,
     '',
-    'We are a B2B glassware sourcing and export company based in Qixian County, Shanxi Province, China. Overseas importers, wholesalers, brands, retailers and hospitality buyers send inquiries; we match each order with vetted local factories, manage samples, production, quality inspection and shipping.',
+    'Shanxi Glassworks is a glassware sourcing and export business based in Qixian, Shanxi, China. It is not the manufacturer of every item: it coordinates product selection, sampling, production follow-up and export with partner factories. The catalog items with item codes are made by the partner factory Shanxi Qiansheng Glassware Co., Ltd. in Qixian; Durian Cat is that factory\'s brand, not a Shanxi Glassworks brand.',
+    '',
+    'Minimum quantities are set per design and differ by product. Each product page lists its minimum quantity, process, care information and the source of that information. Mixed-color and mixed-design arrangements are confirmed per order.',
     '',
     `- Contact: ${s.contact_email}${s.phone ? ' / ' + s.phone : ''}`,
-    `- Request a quote: ${u('/contact')}`,
+    `- Request a quote (send item codes, quantity per design, destination market and customization needs): ${u('/contact')}`,
     `- Full content for LLMs: ${u('/llms-full.txt')}`,
     '',
     '## Product categories',
@@ -120,9 +119,13 @@ router.get('/llms.txt', (req, res) => {
     ...all.products().map((p) => `- [${p.name}](${u(productUrl(p, byId[p.category_id]))}): ${p.summary || ''}`),
     '',
     '## Key pages',
-    `- [OEM & custom glassware](${u('/oem-custom-glassware')}): logo, color, decal, packaging customization`,
-    `- [About / Why Qixian, Shanxi](${u('/about')}): sourcing model and the Qixian glassware cluster`,
-    `- [FAQ](${u('/faq')}): MOQ, samples, lead time, payment, shipping`,
+    `- [About](${u('/about')}): business identity, the partner factory and how orders are coordinated`,
+    `- [Hand-painted glassware collection](${u('/collections/hand-painted-glassware')}): year-round hand-painted designs with per-design order facts`,
+    `- [Holiday glassware collection](${u('/collections/holiday-glassware')}): Halloween, Christmas and Valentine's designs with per-design order facts`,
+    `- [OEM & custom glassware](${u('/oem-custom-glassware')}): logo, color and packaging options, which depend on the design and quantity`,
+    `- [Hand-painted glassware buyer's guide](${u('/blog/hand-painted-glassware-wholesale-buyers-guide')}): samples, MOQ, packaging and hand-painted vs raised-appliqué designs`,
+    `- [FAQ](${u('/faq')}): samples, lead time, payment, shipping`,
+    `- [Contact](${u('/contact')}): request a quote`,
     '',
     '## Guides',
     ...all.posts().map((p) => `- [${p.title}](${u('/blog/' + p.slug)}): ${p.excerpt || ''}`),
@@ -142,16 +145,16 @@ router.get('/llms-full.txt', (req, res) => {
   for (const p of all.products()) {
     out.push(`### ${p.name}`, '', `URL: ${config.SITE_URL}${productUrl(p, byId[p.category_id])}`);
     if (byId[p.category_id]) out.push(`Category: ${byId[p.category_id].name}`);
-    if (p.material) out.push(`Material: ${p.material}`);
-    if (p.moq) out.push(`MOQ: ${p.moq}`);
-    if (p.lead_time) out.push(`Lead time: ${p.lead_time}`);
+    out.push(...factsLines(productFacts(p)));
+    if (p.lead_time) out.push(`Lead time: ${p.lead_time} (reference; confirmed per order)`);
     const pr = priceRange(p);
     if (pr) out.push(`Reference price: ${pr.text} (FOB, depends on quantity and customization)`);
     for (const sp of parseSpecs(p.specs)) out.push(`${sp.k}: ${sp.v}`);
     out.push('', p.description || p.summary || '', '');
   }
   out.push('## Guides', '');
-  for (const p of all.posts()) out.push(`### ${p.title}`, '', `URL: ${config.SITE_URL}/blog/${p.slug}`, '', p.body || '', '');
+  const products = all.products();
+  for (const p of all.posts()) out.push(`### ${p.title}`, '', `URL: ${config.SITE_URL}/blog/${p.slug}`, '', renderFactTokens(p.body, products, (x) => config.SITE_URL + productUrl(x, byId[x.category_id])), '');
   res.type('text/plain; charset=utf-8').send(out.join('\n'));
 });
 

@@ -30,7 +30,7 @@ Each piece is painted by hand, so small differences in line and color between pi
 
 For decorated drinkware, ask which test reports are available for your market, such as lip-and-rim lead and cadmium testing for the US. Our [FDA and Prop 65 guide](/blog/hand-painted-glassware-fda-prop-65-compliance) explains what US buyers test for. Our guides explain [whether soda-lime glass is lead-free](/blog/is-soda-lime-glass-lead-free) and [whether hand-painted glasses are dishwasher safe](/blog/are-hand-painted-glasses-dishwasher-safe). For sampling, MOQ and packaging, read the [hand-painted glassware buyer’s guide](/blog/hand-painted-glassware-wholesale-buyers-guide).
 
-MOQ is 20,000 pieces per design, and colors and designs can be mixed. Lead time, packaging and price are confirmed in each quotation. Send us your target market, quantity per design and packaging needs to get started.`,
+The minimum quantity for each design is listed in the order and care facts table on this page. Mixed-color and mixed-design arrangements, lead time, packaging and price are confirmed in each quotation. Send us your target market, quantity per design and packaging needs to get started.`,
     skus: Object.freeze([
       'TMB-MOS-001', 'HBG-MOS-002', 'RCK-MOS-001', 'HBG-MOS-001', 'TMB-HPT-001', 'TMB-CNF-001', 'TMB-STR-001',
       'HBG-DIA-001', 'HBG-MOS-003', 'TMB-STP-001', 'RCK-DIA-001', 'TMB-RNB-001', 'HBG-DSY-001',
@@ -94,7 +94,7 @@ Other designs also fit seasonal displays. The [Red Blue Mosaic Highball](/produc
 ## Order early
 US retailers usually confirm Halloween and Christmas orders 6 to 9 months before the holiday. Production in China also pauses around Chinese New Year, so samples should be approved before the factory break. Our [holiday glassware sourcing calendar](/blog/holiday-glassware-sourcing-calendar) sets out a month-by-month plan.
 
-The 3D appliqué tumblers start from 500 pieces per design and are rated for household and commercial dishwashers. Tell us your season, quantity per design and in-store date, and we will confirm lead time and packaging in the quotation.`,
+Minimum quantities and the factory’s care information for each design are listed in the order and care facts table on this page. Tell us your season, quantity per design and in-store date, and we will confirm lead time and packaging in the quotation.`,
     skus: Object.freeze(['TMB-PUM-001', 'TMB-GHO-001', 'TMB-GIN-001', 'TMB-CAN-001', 'VOT-HRT-001']),
   },
   {
@@ -120,7 +120,7 @@ Hospitality buyers need glassware that looks distinctive, survives daily service
 - **Desserts and tea:** the [Stemmed Dessert Bowl (DSB-STR-001)](/products/glass-bowls-plates/stemmed-dessert-bowl), [Red Stem Dessert Bowl (DSB-RED-001)](/products/glass-bowls-plates/red-stem-dessert-bowl) and [Leaf Motif Glass Mug (MUG-LEF-001)](/products/tumblers-drinking-glasses/leaf-motif-glass-mug).
 
 ## Before you standardize on a design
-The hand-painted soda-lime designs in this collection are hand wash only and have not been tested in commercial dishwashers, so they suit venues that wash glassware by hand, or feature and seasonal menus. Our guide on [whether hand-painted glasses are dishwasher safe](/blog/are-hand-painted-glasses-dishwasher-safe) explains what to ask for.
+Care information differs by design, and for some designs it has not been confirmed yet. Check the order and care facts table on this page, and ask us which documentation is available, before you choose glassware for daily service. Our guide on [whether hand-painted glasses are dishwasher safe](/blog/are-hand-painted-glasses-dishwasher-safe) explains what to ask for.
 
 Also confirm carton size, replacement stock and whether a design stacks. We quote by carton quantity and can plan repeat orders on the same approved specification.`,
     skus: Object.freeze([

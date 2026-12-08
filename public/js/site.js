@@ -211,10 +211,14 @@
   if (consent === 'granted') { persistAttribution(); loadTracking(); }
   else if (consent !== 'denied') showBar(true);
 
-  // Keep in sync with combineMessage() in src/routes/public.js.
-  function combineMessage(products, requirements) {
-    if (!products) return requirements;
-    return 'Products / item codes: ' + products + (requirements ? '\n\nPackaging or customization: ' + requirements : '');
+  // Keep in sync with combineMessage() in src/lib/inquiry.js.
+  var HEARD = ['Google or another search engine', 'ChatGPT or another AI assistant', 'Social media', 'Referral', 'Other'];
+  function combineMessage(products, requirements, heard) {
+    var parts = [];
+    if (products) parts.push('Products / item codes: ' + products);
+    if (requirements) parts.push(products ? 'Packaging or customization: ' + requirements : requirements);
+    if (heard && HEARD.indexOf(heard) !== -1) parts.push('How did you hear about us: ' + heard);
+    return parts.join('\n\n');
   }
   document.querySelectorAll('form[data-inquiry]').forEach(function (f) {
     var set = function (n, v) { if (f.elements[n]) f.elements[n].value = v || ''; };
@@ -236,10 +240,12 @@
       var data = new FormData(f);
       // The home form asks for products and requirements separately. Both receivers (and the Google
       // Sheet's fixed columns) expect one `message`, so send them combined, as the server route does.
-      if (data.has('products')) {
-        data.set('message', combineMessage(String(data.get('products') || '').trim(), String(data.get('message') || '').trim()));
-        data.delete('products');
+      // The optional "How did you hear about us?" answer is merged in the same way.
+      if (data.has('products') || data.get('heard_about')) {
+        data.set('message', combineMessage(String(data.get('products') || '').trim(), String(data.get('message') || '').trim(), String(data.get('heard_about') || '')));
       }
+      data.delete('products');
+      data.delete('heard_about');
       var jobs = [];
       if (f.dataset.w3f) {
         jobs.push(fetch('https://api.web3forms.com/submit', { method: 'POST', body: data, headers: { Accept: 'application/json' } })

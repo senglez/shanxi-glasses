@@ -12,7 +12,9 @@
     "content:export": "node scripts/content.js export",
     "publish": "node scripts/content.js publish",
     "sync:inquiries": "node src/lib/sync.js",
-    "catalog:pdf": "node scripts/build-catalog.js"
+    "catalog:pdf": "node scripts/build-catalog.js",
+    "test": "node --test",
+    "check:facts": "node scripts/check-facts.js"
   },
   "type": "commonjs",
   "dependencies": {

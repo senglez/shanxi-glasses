@@ -65,6 +65,12 @@
     </div>
   </details>
   <% } %>
+  <label>How did you hear about us? <span class="muted">(optional)</span>
+    <select name="heard_about">
+      <option value="">Select an option</option>
+      <% ['Google or another search engine', 'ChatGPT or another AI assistant', 'Social media', 'Referral', 'Other'].forEach(o => { %><option<%= f.heard_about === o ? ' selected' : '' %>><%= o %></option><% }) %>
+    </select>
+  </label>
   <div class="hp" aria-hidden="true"><label>Website<input name="website" tabindex="-1" autocomplete="off"></label></div>
   <input type="hidden" name="ts" value="">
   <input type="hidden" name="source_page" value="">

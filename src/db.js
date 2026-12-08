@@ -159,6 +159,10 @@ if (!prodCols.includes('price_min')) db.exec('ALTER TABLE products ADD COLUMN pr
 if (!prodCols.includes('price_max')) db.exec('ALTER TABLE products ADD COLUMN price_max TEXT');
 // Buyer-facing item code, e.g. TMB-MOS-001 (category-design-sequence)
 if (!prodCols.includes('sku')) db.exec('ALTER TABLE products ADD COLUMN sku TEXT');
+// Evidence status and order rules for product facts (see src/lib/facts.js). All optional; empty means "confirmation required".
+for (const col of ['evidence_type', 'evidence_source', 'evidence_checked_date', 'mixed_order_rule', 'moq_per_color']) {
+  if (!prodCols.includes(col)) db.exec(`ALTER TABLE products ADD COLUMN ${col} TEXT`);
+}
 db.exec('CREATE UNIQUE INDEX IF NOT EXISTS idx_inquiries_external ON inquiries(external_id) WHERE external_id IS NOT NULL');
 
 // Settings that must never be written to the public repo / static site

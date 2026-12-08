@@ -259,6 +259,11 @@ const RESOURCES = {
       { name: 'material', label: '材质', type: 'text' },
       { name: 'moq', label: '起订量 MOQ', type: 'text' },
       { name: 'lead_time', label: '交期', type: 'text' },
+      { name: 'moq_per_color', label: '每色起订量（有依据才填）', type: 'text', help: '例如 5,000 pcs per color。没有工厂书面资料就留空，网站不会推断。' },
+      { name: 'mixed_order_rule', label: '混款 / 混色规则（有依据才填）', type: 'textarea', rows: 2, help: '英文，例如 "Up to 4 designs per order; each design needs at least 5,000 pieces." 留空时产品页显示：混款混色需确认，混款不降低每款起订量。' },
+      { name: 'evidence_type', label: '资料依据', type: 'select', empty: '需确认（无书面资料）', options: [{ value: 'factory', label: '工厂提供的规格' }, { value: 'report', label: '有检测报告支持' }], help: '只有拿到报告（编号、日期、适用款式）才选“有检测报告支持”。' },
+      { name: 'evidence_source', label: '资料来源（英文，会显示在产品页）', type: 'text', help: '例如 "Partner factory data sheet" 或报告编号、实验室和适用款式。' },
+      { name: 'evidence_checked_date', label: '资料核对日期', type: 'text', help: '格式 2026-11-18。只在重新核对资料时修改，和页面修改日期分开。' },
       { name: 'price_min', label: '参考价格下限（美元/件，FOB）', type: 'text', help: '可选。只填数字，如 0.85。填写后产品页会显示参考价格区间，Google 也能识别（消除 Search Console 的产品摘要错误）。不填则不显示价格。' },
       { name: 'price_max', label: '参考价格上限（美元/件，FOB）', type: 'text', help: '可选，如 1.60。只有一个价格时可以留空。' },
       { name: 'image', label: '主图', type: 'image', help: '建议 1200×1200 白底或场景图，上传后自动压缩为 WebP' },
@@ -433,7 +438,7 @@ router.post('/c/:res/:id', resource, upload.any(), verifyCsrf, async (req, res, 
       let v = b[f.name];
       if (f.type === 'checkbox') v = v ? 1 : 0;
       else if (f.type === 'number') v = Number(v) || 0;
-      else if (f.type === 'select') v = Number(v) || null;
+      else if (f.type === 'select') v = f.options.some((o) => typeof o.value === 'string') ? (f.options.some((o) => o.value === v) ? v : '') : Number(v) || null;
       else if (f.type === 'image') {
         const file = files.find((x) => x.fieldname === f.name);
         v = file ? await saveImage(file, hint) : b[f.name + '_remove'] ? '' : String(b[f.name + '_url'] ?? (old ? old[f.name] : '') ?? '').trim();

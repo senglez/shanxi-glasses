@@ -7,6 +7,8 @@ const { sameOrigin } = require('../lib/security');
 const { notifyInquiry } = require('../lib/mailer');
 const seoAuto = require('../lib/seo-auto');
 const { buildCollections, findCollection, COLLECTIONS } = require('../lib/catalog');
+const { combineMessage, HEARD_OPTIONS } = require('../lib/inquiry');
+const { productFacts, renderFactTokens, CUSTOMIZATION_NOTE } = require('../lib/facts');
 const fs = require('fs');
 const path = require('path');
 const CATALOG_PDF = path.join(__dirname, '../../public/downloads/shanxi-glassworks-catalog.pdf');
@@ -135,13 +137,24 @@ const HOME_FAQS = [
   },
   {
     question: 'Is the glassware dishwasher safe?',
-    answer: 'Care requirements vary by design. Our hand-painted mosaic tumbler is hand-wash only. Ask us to confirm the care instructions and available test reports for each selected item.',
+    // Built from the TMB-MOS-001 product record in homeFaqs(), so the answer follows the product data.
+    answer: null,
   },
   {
     question: 'Can you help with testing for my market?',
     answer: 'Tell us your destination market and testing requirements. We will confirm available reports and any additional testing needed for the selected product and decoration.',
   },
 ];
+function homeFaqs(mosaic) {
+  const f = mosaic && productFacts(mosaic);
+  const handWash = f && /^no\b/i.test(f.household || '');
+  return HOME_FAQS.map((q) => (q.answer !== null ? q : {
+    ...q,
+    answer: 'Care requirements vary by design. ' +
+      (handWash ? 'Our hand-painted mosaic tumbler is hand-wash only. ' : '') +
+      'Ask us to confirm the care instructions and available test reports for each selected item.',
+  }));
+}
 router.get('/', (req, res) => {
   const s = res.locals.s;
   const all = q.allProducts.all();
@@ -152,16 +165,18 @@ router.get('/', (req, res) => {
     return found && found.products.length ? { ...c, url: found.url, products: found.products.slice(0, 3) } : null;
   }).filter(Boolean);
   const moqExamples = HOME_MOQ_EXAMPLES.map((x) => ({ ...x, product: bySku(x.sku) }))
-    .filter((x) => x.product && x.product.moq)
-    .map((x) => ({ ...x, moq: x.product.moq.replace(/\bpcs\b/, 'pieces') }));
+    .map((x) => ({ ...x, facts: x.product && productFacts(x.product) }))
+    .filter((x) => x.facts && x.facts.moq)
+    .map((x) => ({ ...x, moq: x.facts.moq }));
+  const faqs = homeFaqs(bySku('TMB-MOS-001'));
   res.render('pages/home', {
     heroProducts,
     homeCollections,
     moqExamples,
     meta: meta(req, { title: s.home_title, description: s.home_description, canonical: '/' }),
     posts: q.latestPosts.all(),
-    faqs: HOME_FAQS,
-    graph: seo.graph([...res.locals.baseGraph, seo.faqPage(HOME_FAQS)]),
+    faqs,
+    graph: seo.graph([...res.locals.baseGraph, seo.faqPage(faqs)]),
   });
 });
 router.get('/products', (req, res) => {
@@ -203,6 +218,7 @@ router.get('/collections/:slug', (req, res, next) => {
       image: c.products[0] && c.products[0].image,
     }),
     c,
+    factRows: c.products.map((p) => ({ p, f: productFacts(p) })),
     crumbs,
     graph: seo.graph([...res.locals.baseGraph, seo.breadcrumb(crumbs), seo.itemList(c.products, res.locals.navCats)]),
   });
@@ -254,6 +270,9 @@ router.get('/products/:cat/:slug', (req, res, next) => {
     p,
     cat,
     specs,
+    facts: productFacts(p),
+    customizationNote: CUSTOMIZATION_NOTE,
+    collection: (() => { const c = COLLECTIONS.find((x) => x.skus.includes(p.sku)); return c ? { url: '/collections/' + c.slug, name: c.heading } : null; })(),
     price: priceRange(p),
     gallery: [p.image, ...parseList(p.gallery)].filter(Boolean),
     related: cat ? q.related.all(cat.id, p.id) : [],
@@ -326,8 +345,10 @@ router.get('/blog', (req, res) => {
 });
 
 router.get('/blog/:slug', (req, res, next) => {
-  const post = q.postBySlug.get(req.params.slug);
-  if (!post) return next();
+  const found = q.postBySlug.get(req.params.slug);
+  if (!found) return next();
+  // Live product facts for {{compare-designs: ...}} tables, so guides never repeat a stale MOQ.
+  const post = { ...found, body: renderFactTokens(found.body, q.allProducts.all(), (p) => seo.productUrl(p, res.locals.catMap[p.category_id])) };
   const crumbs = [
     { name: 'Home', url: '/' },
     { name: 'Insights', url: '/blog' },
@@ -413,11 +434,6 @@ const inquiryLimiter = rateLimit({
 });
 
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
-// Keep in sync with combineMessage() in public/js/site.js (static hosting builds the same text in the browser).
-function combineMessage(products, requirements) {
-  if (!products) return requirements || '';
-  return 'Products / item codes: ' + products + (requirements ? '\n\nPackaging or customization: ' + requirements : '');
-}
 const clip = (v, n) => String(v ?? '').trim().slice(0, n);
 
 router.post('/inquiry', inquiryLimiter, sameOrigin, express.urlencoded({ extended: false, limit: '50kb' }), async (req, res, next) => {
@@ -436,19 +452,23 @@ router.post('/inquiry', inquiryLimiter, sameOrigin, express.urlencoded({ extende
       quantity: clip(b.quantity, 160),
       products: clip(b.products, 1000),
       message: clip(b.message, 5000),
+      heard: HEARD_OPTIONS.includes(b.heard_about) ? b.heard_about : '',
     };
-    // The home form asks for products and requirements separately; both are stored in `message`.
-    const fullMessage = combineMessage(form.products, form.message);
+    // The home form asks for products and requirements separately; everything is stored in `message`.
+    // Validate the buyer's own text, then append the optional "How did you hear about us?" answer.
+    const buyerText = combineMessage(form.products, form.message);
+    const fullMessage = combineMessage(form.products, form.message, form.heard);
     const errors = [];
     if (form.name && form.name.length < 2) errors.push('Please enter your full name, or leave it blank.');
     if (!EMAIL_RE.test(form.email)) errors.push('Please enter a valid email address.');
-    if (fullMessage.length < 10) errors.push('products' in b ? 'Please list the products or item codes you want to source.' : 'Please describe your requirement (at least 10 characters).');
+    if (buyerText.length < 10) errors.push('products' in b ? 'Please list the products or item codes you want to source.' : 'Please describe your requirement (at least 10 characters).');
 
     const product = b.product_id ? q.prodById.get(Number(b.product_id)) : null;
 
     if (errors.length) {
       // The contact page form has no products field, so show the combined text in the requirements box.
-      form.message = fullMessage;
+      form.message = buyerText;
+      form.heard_about = form.heard;
       return res.status(422).render('pages/contact', {
         meta: meta(req, { title: 'Request a Quote', description: '', canonical: '/contact', noindex: true }),
         product,
@@ -459,7 +479,7 @@ router.post('/inquiry', inquiryLimiter, sameOrigin, express.urlencoded({ extende
       });
     }
 
-    const { products, ...fields } = form;
+    const { products, heard, ...fields } = form;
     const row = {
       ...fields,
       message: fullMessage,

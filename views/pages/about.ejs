@@ -6,6 +6,22 @@
   <p class="lead muted"><%= s.site_name %> is a glassware sourcing and export company based in Qixian County, Shanxi Province. We help overseas importers, wholesalers, brands and hospitality buyers buy glassware directly from local factories, with one English-speaking team managing the whole process.</p>
 </section>
 
+<section class="wrap section-tight" id="who-we-are">
+  <div class="prose glass-panel pad">
+    <h2>Who we are</h2>
+    <p><span translate="no"><%= s.site_name %></span> is a glassware sourcing and export business based in Qixian, Shanxi, China. We coordinate product selection, sampling, production follow-up and export with partner factories. Catalog items identify the manufacturing partner where confirmed.</p>
+    <table>
+      <thead><tr><th scope="col">Step</th><th scope="col">Who handles it</th></tr></thead>
+      <tbody>
+        <tr><th scope="row">Inquiries and quotations</th><td>The <span translate="no"><%= s.site_name %></span> team receives and answers every inquiry sent through this website<% if (s.contact_email) { %> or to <a href="mailto:<%= s.contact_email %>"><%= s.contact_email %></a><% } %>.</td></tr>
+        <tr><th scope="row">Samples and production follow-up</th><td>Our team arranges samples and follows production with the manufacturing partner.</td></tr>
+        <tr><th scope="row">Manufacturing</th><td>The partner factory. Items with item codes in our catalog, such as <span translate="no">TMB-PUM-001</span>, are made by <a href="#partner-factory">Shanxi Qiansheng Glassware Co., Ltd.</a> in Qixian, which owns the <span translate="no">Durian Cat</span> brand.</td></tr>
+        <tr><th scope="row">Inspection and export</th><td>Our team coordinates pre-shipment inspection, packing and export documents with the factory.</td></tr>
+      </tbody>
+    </table>
+    <p class="small muted">The Qixian figures further down this page describe the county’s glassware industry, not the capacity or exports of <span translate="no"><%= s.site_name %></span>. Each product page shows its minimum quantity, process, care information and the source of that information.</p>
+  </div>
+</section>
 <section class="wrap section-tight facts-grid">
   <div class="prose">
     <h2>Why Qixian, Shanxi?</h2>

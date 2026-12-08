@@ -16,7 +16,7 @@
         <% if (f.type === 'textarea' || f.type === 'markdown') { %>
           <textarea id="f-<%= f.name %>" name="<%= f.name %>" rows="<%= f.rows || 4 %>" <%= f.max ? `data-max=${f.max}` : '' %> class="<%= f.type === 'markdown' ? 'mono' : '' %>"><%= v %></textarea>
         <% } else if (f.type === 'select') { %>
-          <select id="f-<%= f.name %>" name="<%= f.name %>"><option value="">—</option><% f.options.forEach(o => { %><option value="<%= o.value %>" <%= Number(v) === o.value ? 'selected' : '' %>><%= o.label %></option><% }) %></select>
+          <select id="f-<%= f.name %>" name="<%= f.name %>"><option value=""><%= f.empty || '—' %></option><% f.options.forEach(o => { %><option value="<%= o.value %>" <%= v != null && String(v) === String(o.value) ? 'selected' : '' %>><%= o.label %></option><% }) %></select>
         <% } else if (f.type === 'image') { %>
           <div class="img-field">
             <% if (v) { %><img src="<%= v %>" alt="" class="preview"><% } %>
